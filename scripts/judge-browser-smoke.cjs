@@ -23,6 +23,11 @@ const bind = process.env.BOLO_URL || 'http://127.0.0.1:8080';
         abort(){}
       }
       Object.defineProperty(window,'SpeechRecognition',{configurable:true,value:FakeRecognition});
+      Object.defineProperty(window,'speechSynthesis',{configurable:true,value:{
+        cancel(){},
+        getVoices(){ return []; },
+        speak(utterance){ window.boloReadback = { text: utterance.text, lang: utterance.lang }; },
+      }});
     });
     const speak = async v => {
       await page.getByRole('button',{name:'Speak',exact:true}).click();
@@ -42,6 +47,23 @@ const bind = process.env.BOLO_URL || 'http://127.0.0.1:8080';
     assert.equal(await page.getByTestId('amount-due').textContent(),'₹400');
     await speak('రవి బాకీ ఎంత?');
     assert.match(await page.getByRole('status').textContent(),/రవి: ₹400 due across 1 unpaid invoice/);
+    await page.getByRole('button',{name:'Read result'}).click();
+    const reading = await page.evaluate(() => window.boloReadback);
+    assert.equal(reading.lang,'te-IN');
+    assert.match(reading.text,/400 రూపాయలు/);
+    await page.getByRole('button',{name:'Speak',exact:true}).click();
+    await page.evaluate(() => window.boloSpeech.onresult({resultIndex:0,results:[Object.assign([
+      {transcript:'రాజుకి ఇంకా ఎంత due ఉంది?'},{transcript:'రవికి ఇంకా ఎంత due ఉంది?'},
+    ], {isFinal:true})]}));
+    await page.getByRole('button',{name:'Stop',exact:true}).click();
+    await page.getByRole('button',{name:'రవికి ఇంకా ఎంత due ఉంది?',exact:true}).click();
+    await page.getByRole('button',{name:'Apply command'}).click();
+    assert.match(await page.getByRole('status').textContent(),/రవి: ₹400 due/);
+    await speak('రాజుకి ఇంకా ఎంత due ఉంది?');
+    await page.getByText('Confirm which saved customer you meant:').waitFor();
+    assert.match(await page.getByRole('status').textContent(),/No saved invoices matched/);
+    await page.getByRole('button',{name:'రవి',exact:true}).click();
+    assert.match(await page.getByRole('status').textContent(),/రవి: ₹400 due/);
     await page.getByRole('button',{name:'Speak',exact:true}).click();
     await page.evaluate(() => {
       window.boloSpeech.onresult({results:[Object.assign([{transcript:'రవి'}],{isFinal:false})],resultIndex:0});

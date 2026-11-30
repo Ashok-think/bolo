@@ -1,7 +1,7 @@
 name: Judge Docker smoke check
 on:
   push:
-    branches: [main]
+    branches: [main, bolo-voice-review]
   pull_request:
 permissions:
   contents: read

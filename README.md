@@ -18,7 +18,7 @@ Open **http://localhost:8080**. The app opens directly to **Guest demo**, with n
 2. Correct: “అడ్వాన్స్ 200, 300 కాదు” or “Change advance to 200, not 300.” The amount due becomes ₹400 without adding another line item. If the recognizer changes the words, edit the transcript; the advance input is also editable.
 3. Save and reload. Open the saved invoice to verify ₹400 due. Ask “రవి బాకీ ఎంత?” (or “Balance for Ravi” for an invoice saved as Ravi). The answer comes from saved invoices on this device, not an AI estimate. A query does not change the current draft. Exact names are matched case-insensitively where applicable; different spellings remain different ledger names.
 
-Readback uses browser speech synthesis when available. If it cannot speak in the selected language, the result remains visible. This is a guest demo, not a replacement for your bookkeeping records.
+When Chrome returns alternative transcripts for one complete spoken turn, BOLO lets you compare them before applying one. For a misheard balance name, choose a saved customer instead of accepting a guessed match. Readback uses browser speech synthesis in the selected language when available. If it cannot speak in the selected language, the result remains visible. This is a guest demo, not a replacement for your bookkeeping records.
 
 ## Hosted version and optional settings
 

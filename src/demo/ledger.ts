@@ -73,8 +73,12 @@ function balanceName(text: string): string | null | undefined {
   const en = text.match(/^(?:what(?:'s| is)\s+)?(?:the\s+)?(?:unpaid\s+)?balance(?:\s+(?:for|of)\s+(.+))?[?.!]?$/iu)
     ?? text.match(/^how much (?:does|is)\s+(.+?)\s+(?:owe|due)[?.!]?$/iu);
   if (en) return en[1]?.replace(/[?.!]+$/u, '').trim() || null;
+  const teMixed = text.match(/^(.+?)\s*(?:కి|కు|\bki)?\s*(?:ఇంకా|\binka)?\s*(?:ఎంత|\bentha)\s*(?:బాకీ|బ్యాలెన్స్|due|balance)\s*(?:ఉంది|ఉందీ|ఉందా|undi)?[?.!]*$/iu);
+  if (teMixed) return teMixed[1].trim() || null;
   const te = text.match(/^(.*?)\s*(?:బాకీ|బ్యాలెన్స్)\s*(?:ఎంత|చెప్పు|చెప్పండి)?[?.!]?$/u);
-  if (te) return te[1].trim() || null;
+  if (te) return te[1].trim().replace(/(?:కి|కు)$/u, '').trim() || null;
+  const hiMixed = text.match(/^(.+?)\s+(?:का|की|के|ka|ki|ke)\s+(?:kitna\s+|कितना\s+)?(?:due|balance)\s*(?:kitna|कितना)?\s*(?:है|hai)?[?.!]*$/iu);
+  if (hiMixed) return hiMixed[1].trim() || null;
   const hi = text.match(/^(.*?)\s*(?:का|की)?\s*(?:बकाया|बैलेंस)\s*(?:कितना है|बताओ)?[?.!]?$/u);
   if (hi) return hi[1].trim().replace(/\s+(?:का|की)$/u, '') || null;
   return undefined;
@@ -127,4 +131,11 @@ export function balanceFor(invoices: SavedInvoice[], name: string | null) {
     unpaid: hits.filter(invoice => totals(invoice).due > 0).length,
     due: hits.reduce((sum, invoice) => sum + cents(totals(invoice).due), 0) / 100,
   };
+}
+
+export function spokenBalance(lang: Language, customer: string | null, due: number, unpaid: number) {
+  const amount = new Intl.NumberFormat('en-IN').format(due);
+  if (lang === 'te') return `${customer || 'అందరి మొత్తం'} బాకీ ${amount} రూపాయలు. చెల్లించాల్సిన బిల్లులు ${unpaid}.`;
+  if (lang === 'hi') return `${customer || 'सभी ग्राहकों'} का बकाया ${amount} रुपये। बकाया बिल ${unpaid}।`;
+  return `${customer || 'All customers'}: ${amount} rupees due across ${unpaid} unpaid ${unpaid === 1 ? 'invoice' : 'invoices'}.`;
 }

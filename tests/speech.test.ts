@@ -63,12 +63,14 @@ function setup() {
     clearTimeout: clock.clearTimeout,
   };
   let text = '';
+  let alternatives: string[] = [];
   const finishes: string[] = [];
   const session = startListenSession('en', {
     onTranscript: (t) => {
       text = t;
     },
     onStateChange: () => {},
+    onAlternatives: (value) => { alternatives = value; },
     onError: () => {},
     onFinish: (t) => finishes.push(t),
   })!;
@@ -78,6 +80,7 @@ function setup() {
     get text() {
       return text;
     },
+    get alternatives() { return alternatives; },
     finishes,
   };
 }
@@ -157,4 +160,21 @@ test('revised shrinking results remove stale interims without deleting spoken re
     Object.assign([{ transcript }], { isFinal: true })) });
   assert.equal(c.text, 'one shirt 200 one shirt 200');
   c.session.cancel();
+});
+
+test('single final result exposes full alternatives without replacing the primary transcript', () => {
+  const c = setup();
+  const rec = Recognition.all[0] as Recognition & { maxAlternatives: number };
+  assert.equal(rec.maxAlternatives, 3);
+  rec.onresult({ resultIndex: 0, results: [Object.assign([
+    { transcript: 'Raji three shorts' },
+    { transcript: 'Ravi three shirts' },
+    { transcript: 'Ravi three shirts' },
+  ], { isFinal: true })] });
+  assert.equal(c.text, 'Raji three shorts');
+  assert.deepEqual(c.alternatives, ['Ravi three shirts']);
+  rec.onend();
+  c.session.stop();
+  assert.deepEqual(c.finishes, ['Raji three shorts']);
+  assert.deepEqual(c.alternatives, ['Ravi three shirts']);
 });

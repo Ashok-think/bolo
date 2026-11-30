@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { balanceFor, emptyDraft, interpret, makeRecord, persistInvoices, readInvoices, totals, validate } from '../src/demo/ledger';
+import { balanceFor, emptyDraft, interpret, makeRecord, persistInvoices, readInvoices, spokenBalance, totals, validate } from '../src/demo/ledger';
 
 const order = { customer: 'Ravi', items: [{ name: 'shirts', quantity: 3, unit_price: 200 }], advance: 300 };
 test('English demo creates a 600 rupee bill from a real transcript', () => {
@@ -47,4 +47,18 @@ test('Telugu order and correction retain the customer and item totals', () => {
   assert.equal(interpret('Not 200 advance', 'en', result.parsed).kind, 'clarify');
   assert.equal(interpret('Change advance to -200', 'en', result.parsed).kind, 'clarify');
   assert.deepEqual(interpret('Change advance to two hundred', 'en', result.parsed), { kind: 'advance', value: 200 });
+});
+
+test('mixed-language lookup matches exact saved names, and readback uses its ledger amount', () => {
+  for (const [phrase, lang, customer] of [
+    ['రవికి ఇంకా ఎంత due ఉంది?', 'te', 'రవి'],
+    ['Ravi ki inka entha due undi?', 'te', 'Ravi'],
+    ['Ravi ka balance kitna hai?', 'hi', 'Ravi'],
+    ['रवि का due कितना है?', 'hi', 'रवि'],
+  ] as const) assert.deepEqual(interpret(phrase, lang, order), {kind: 'balance', customer});
+  const record = makeRecord({ ...order, advance: 200 }, 'abc', '2026-11-30T00:00:00Z');
+  assert.equal(balanceFor([record], 'Raji').count, 0);
+  assert.match(spokenBalance('te', 'రవి', 400, 1), /400 రూపాయలు/);
+  assert.match(spokenBalance('hi', 'रवि', 400, 1), /400 रुपये/);
+  assert.match(spokenBalance('en', 'Ravi', 400, 1), /400 rupees/);
 });

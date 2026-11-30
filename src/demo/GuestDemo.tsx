@@ -4,7 +4,7 @@ import { formatINR, SPEECH_LOCALES } from '../lib/format';
 import { isSpeechSupported, startListenSession } from '../lib/speech';
 import type { ListenSession } from '../lib/speech';
 import type { Language } from '../lib/types';
-import { balanceFor, emptyDraft, interpret, makeRecord, persistInvoices, readInvoices, totals, validate } from './ledger';
+import { balanceFor, emptyDraft, interpret, makeRecord, persistInvoices, readInvoices, spokenBalance, totals, validate } from './ledger';
 import type { Draft, InvoiceLine } from './ledger';
 
 const button = 'rounded-xl px-4 py-2.5 text-sm font-semibold ring-1 ring-inset ring-emerald-200 hover:bg-emerald-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-700 disabled:opacity-40';
@@ -21,6 +21,8 @@ const examples: Record<string, [string, string, string]> = {
 export function GuestDemo() {
   const [language, setLanguage] = useState<Language>('te');
   const [text, setText] = useState('');
+  const [alternatives, setAlternatives] = useState<string[]>([]);
+  const [chooseCustomer, setChooseCustomer] = useState(false);
   const [draft, setDraft] = useState<Draft>(emptyDraft);
   const [invoices, setInvoices] = useState(() => readInvoices(localStorage));
   const [recordId, setRecordId] = useState<string | null>(null);
@@ -37,19 +39,26 @@ export function GuestDemo() {
     window.speechSynthesis?.cancel();
   }, []);
 
+  const showBalance = (customer: string | null) => {
+    const answer = balanceFor(invoices, customer);
+    const who = customer || 'All customers';
+    if (!answer.count) {
+      setChooseCustomer(invoices.length > 0 && customer !== null);
+      setMessage(`No saved invoices matched “${who}”. Select the saved name if you meant someone else.`);
+      return;
+    }
+    setChooseCustomer(false);
+    setReadout(spokenBalance(language, customer, answer.due, answer.unpaid));
+    setMessage(`${who}: ${formatINR(answer.due)} due across ${answer.unpaid} unpaid ${answer.unpaid === 1 ? 'invoice' : 'invoices'}.`);
+  };
+
   const apply = (command: string) => {
+    setChooseCustomer(false);
+    setAlternatives([]);
     const result = interpret(command, language, draft);
     setReadout('');
     if (result.kind === 'clarify') return setMessage(result.reason);
-    if (result.kind === 'balance') {
-      const answer = balanceFor(invoices, result.customer);
-      const who = result.customer || 'All customers';
-      if (!answer.count) return setMessage(`No saved invoices matched “${who}”.`);
-      const summary = `${who}: ${formatINR(answer.due)} due across ${answer.unpaid} unpaid ${answer.unpaid === 1 ? 'invoice' : 'invoices'}.`;
-      setReadout(summary);
-      setMessage(summary);
-      return;
-    }
+    if (result.kind === 'balance') return showBalance(result.customer);
     if (result.kind === 'advance') {
       const next = { ...draft, advance: result.value };
       const error = validate(next);
@@ -70,11 +79,14 @@ export function GuestDemo() {
       setMessage('This browser cannot open the mic here. Use Chrome on localhost or HTTPS, or type your command.');
       return;
     }
+    setAlternatives([]);
+    setChooseCustomer(false);
     lastMicError.current = '';
     setListening(true);
     setMessage('Listening. Press Stop when you finish.');
     const started = startListenSession(language, {
       onTranscript: setText,
+      onAlternatives: setAlternatives,
       onStateChange: state => setListening(state !== 'stopped'),
       onError: code => {
         if (code === 'aborted') return;
@@ -111,7 +123,7 @@ export function GuestDemo() {
       ? `कुल ${amount(total)} रुपये। एडवांस ${amount(draft.advance)} रुपये। बकाया ${amount(due)} रुपये।`
       : `Total ${amount(total)} rupees. Advance ${amount(draft.advance)} rupees. Due ${amount(due)} rupees.`;
     const utterance = new SpeechSynthesisUtterance(readout || invoiceSummary);
-    utterance.lang = readout ? 'en-IN' : SPEECH_LOCALES[language];
+    utterance.lang = SPEECH_LOCALES[language];
     const voice = engine.getVoices().find(v => v.lang.toLowerCase().split('-')[0] === utterance.lang.toLowerCase().split('-')[0]);
     if (voice) utterance.voice = voice;
     utterance.onerror = event => {
@@ -171,11 +183,25 @@ export function GuestDemo() {
             <label className="block text-sm font-semibold">Transcript or typed command
               <textarea className={input + ' mt-1 min-h-24'} value={text} onChange={e => setText(e.target.value)} disabled={listening} />
             </label>
+            {!listening && alternatives.length > 0 && <section className="mt-3" aria-label="Other possible transcripts">
+              <p className="text-xs font-semibold">Did Chrome hear the name or amount wrong? Compare what it heard:</p>
+              <div className="mt-2 flex flex-col items-stretch gap-2">{alternatives.map(candidate =>
+                <button type="button" className={button + ' text-left'} key={candidate} onClick={() => {
+                  setText(candidate);
+                  setAlternatives([]);
+                  setMessage('Alternative selected. Check its names and amounts before applying.');
+                }}>{candidate}</button>)}</div>
+            </section>}
             <div className="mt-3 flex flex-wrap gap-2">
               <button type="button" className={primary} onClick={() => apply(text)} disabled={listening}>Apply command</button>
               <button type="button" className={button + ' inline-flex items-center gap-2'} onClick={speak} disabled={listening || (!readout && !draft.items.length)}><Volume2 size={16} />Read result</button>
             </div>
             <p className="mt-4 rounded-xl bg-emerald-50 p-3 text-sm leading-5" role="status">{message}</p>
+            {chooseCustomer && <div className="mt-3">
+              <p className="text-xs font-semibold">Confirm which saved customer you meant:</p>
+              <div className="mt-2 flex flex-wrap gap-2">{[...new Set(invoices.map(invoice => invoice.customer))].map(name =>
+                <button type="button" className={button} key={name} onClick={() => showBalance(name)}>{name}</button>)}</div>
+            </div>}
             <div className="mt-4 space-y-2">
               <p className="text-xs font-bold uppercase tracking-wide text-emerald-800">Sample commands</p>
               {phrases.map((phrase, i) => <button type="button" key={phrase} className={button + ' mr-2'} onClick={() => setText(phrase)} disabled={listening}>{['New invoice', 'Correct advance', 'Check balance'][i]}</button>)}

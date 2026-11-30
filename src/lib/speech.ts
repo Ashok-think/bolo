@@ -10,6 +10,7 @@ export type FinishReason = 'silence' | 'done' | 'phrase' | 'error';
 export interface ListenCallbacks {
   onTranscript: (text: string) => void;
   onStateChange: (state: ListenState) => void;
+  onAlternatives?: (suggestions: string[]) => void;
   onFinish: (text: string, reason: FinishReason) => void;
   onError: (code: string) => void;
 }
@@ -29,6 +30,7 @@ interface RecognitionLike {
   lang: string;
   continuous: boolean;
   interimResults: boolean;
+  maxAlternatives?: number;
   start(): void;
   stop(): void;
   abort(): void;
@@ -162,6 +164,9 @@ export function startListenSession(
     rec.lang = SPEECH_LOCALES[language] ?? 'en-IN';
     rec.continuous = true;
     rec.interimResults = true;
+    if (callbacks.onAlternatives) {
+      try { rec.maxAlternatives = 3; } catch { /* Older engines supply only one. */ }
+    }
     rec.onstart = () => {
       if (active) {
         callbacks.onStateChange('listening');
@@ -186,6 +191,17 @@ export function startListenSession(
           interims.delete(i);
         }
       }
+      if (callbacks.onAlternatives) {
+        // A single finalized result has alternatives for the entire turn.
+        // Never splice one guessed segment into a multi-segment transcript.
+        const primary = composeText();
+        const single = event.results.length === 1 ? event.results[0] : undefined;
+        const suggestions = !committed && single?.isFinal ? Array.from(single)
+          .slice(1, 3)
+          .map((alternative) => alternative.transcript.trim().replace(/\s+/gu, ' '))
+          .filter((candidate) => candidate && candidate !== primary) : [];
+        callbacks.onAlternatives([...new Set(suggestions)]);
+      }
       publish();
       armSilence();
       const finalResult = event.results[event.results.length - 1];
@@ -194,6 +210,7 @@ export function startListenSession(
       );
       if (finalResult?.isFinal && ending) {
         const text = composeText().slice(0, ending.index).trim();
+        callbacks.onAlternatives?.([]);
         callbacks.onTranscript(text);
         finish(text, 'phrase');
       }
