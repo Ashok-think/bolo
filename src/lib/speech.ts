@@ -57,6 +57,7 @@ const FATAL_ERRORS = new Set([
   'not-allowed',
   'service-not-allowed',
   'audio-capture',
+  'network',
   'language-not-supported',
   'language-not-available',
 ]);

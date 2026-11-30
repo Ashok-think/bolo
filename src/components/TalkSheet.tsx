@@ -117,6 +117,14 @@ export function TalkSheet({
         setLiveText('');
         setListening(false);
         const clean = (typedEditedRef.current ? typedRef.current : text).trim();
+        if (reason === 'error') {
+          setMode('idle');
+          if (clean) {
+            typedRef.current = clean;
+            setTyped(clean);
+          }
+          return;
+        }
         if (clean) void handleUtterance(clean, reason === 'phrase');
         else if (reason === 'phrase' && draftRef.current.items.length) {
           handleDone();
@@ -133,10 +141,15 @@ export function TalkSheet({
             'service-not-allowed',
             'audio-capture',
             'language-not-supported',
+            'language-not-available',
+            'start-failed',
+            'network',
           ].includes(code)
         )
           setError(
-            'Microphone unavailable. Check browser permission or type below.',
+            code === 'network'
+              ? 'Speech connection lost. Your transcript is still here; edit or type below.'
+              : 'Microphone unavailable. Check browser permission or type below.',
           );
       },
     });
