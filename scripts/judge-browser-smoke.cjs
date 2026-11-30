@@ -47,7 +47,7 @@ const bind = process.env.BOLO_URL || 'http://127.0.0.1:8080';
       window.boloSpeech.onresult({results:[Object.assign([{transcript:'రవి'}],{isFinal:false})],resultIndex:0});
       window.boloSpeech.onerror({error:'network'});
     });
-    assert.match(await page.getByRole('status').textContent(),/couldn’t finish/);
+    await page.getByRole('status').filter({hasText:/couldn’t finish/}).waitFor();
     assert.equal(await page.getByRole('textbox',{name:'Transcript or typed command'}).inputValue(),'రవి');
     assert.equal(await page.getByTestId('amount-due').textContent(),'₹400');
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth > window.innerWidth),false);
