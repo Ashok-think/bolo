@@ -1,4 +1,3 @@
-import { interpretAdvance, totals } from '../demo/ledger';
 import { supabase } from './supabase';
 import { LANGUAGE_NAMES } from './format';
 import type { Language } from './types';
@@ -72,8 +71,6 @@ export async function converseTurn(
   knownCustomers: string[],
   signal?: AbortSignal,
 ): Promise<ConverseResult> {
-  const advance = advanceResult(draft, utterance, lang);
-  if (advance) return advance;
   try {
     const token = await getAccessToken();
     if (token) {
@@ -175,29 +172,12 @@ export function isClosingUtterance(text: string) {
   );
 }
 
-function advanceResult(prev: ConversationDraft, utterance: string, lang: Language): ConverseResult | null {
-  const action = interpretAdvance(utterance, prev);
-  if (!action) return null;
-  const total = totals(prev).total;
-  const valid = action.kind === 'advance' && Number.isFinite(action.value) && action.value >= 0 && action.value <= total;
-  const draft = valid ? { ...prev, advance: action.value } : prev;
-  const rupees = draft.advance;
-  const due = totals(draft).due;
-  const success = lang === 'te' ? `అడ్వాన్స్ ${rupees} రూపాయలు. బాకీ ${due} రూపాయలు.`
-    : lang === 'hi' ? `एडवांस ${rupees} रुपये। बकाया ${due} रुपये।`
-    : `Advance updated to ₹${rupees}. Amount due: ₹${due}.`;
-  const reply = valid ? success : action.kind === 'clarify' ? action.reason : 'Advance must be between zero and the invoice total. No amount was changed.';
-  return { draft, reply, missing: prev.customer ? [] : ['customer'], ready: Boolean(valid && prev.customer), source: 'rules' };
-}
-
 export function ruleBasedTurn(
   prev: ConversationDraft,
   utterance: string,
   lang: Language,
   knownCustomers: string[] = [],
 ): ConverseResult {
-  const advance = advanceResult(prev, utterance, lang);
-  if (advance) return advance;
   const text = utterance.toLowerCase();
   const closing = isClosingUtterance(utterance);
   const parsed = closing

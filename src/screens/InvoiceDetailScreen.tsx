@@ -1,3 +1,4 @@
+import { isLocalJudge } from '@/lib/supabase';
 import { useCallback, useEffect, useState } from 'react';
 import {
   ArrowLeft,
@@ -112,6 +113,7 @@ export function InvoiceDetailScreen({
 
   async function handleWhatsApp() {
     if (!detail) return;
+    if (isLocalJudge) { toast('error', 'Sharing requires the hosted app.'); return; }
     await shareInvoiceOnWhatsApp(
       detail.invoice,
       detail.customer ?? {
@@ -138,6 +140,7 @@ export function InvoiceDetailScreen({
   }
 
   async function handleCopyLink() {
+    if (isLocalJudge) { toast("error", "Sharing requires the hosted app."); return; }
     if (!detail) return;
     const url = `${window.location.origin}/i/${detail.invoice.public_token}`;
     navigator.clipboard?.writeText(url).then(
@@ -147,6 +150,7 @@ export function InvoiceDetailScreen({
   }
 
   function handleRemind() {
+    if (isLocalJudge) { toast("error", "Reminders require the hosted app."); return; }
     if (!detail?.customer) return;
     openReminder(detail.invoice, detail.customer, business);
   }

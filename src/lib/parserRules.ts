@@ -153,7 +153,7 @@ function tryCompoundNumber(
  * Convert spoken number words to digits, so "three shirts at two hundred"
  * becomes "3 shirts at 200".
  */
-export function normalizeSpokenNumbers(text: string): string {
+function normalizeSpokenNumbers(text: string): string {
   const words = text.split(/\s+/).filter(Boolean);
   const out: string[] = [];
 
